@@ -1,0 +1,504 @@
+{
+  "compatibilityLevel": 1550,
+  "model": {
+    "culture": "en-GB",
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "dataAccessOptions": {
+      "legacyRedirects": true,
+      "returnErrorValuesAsNull": true
+    },
+    "tables": [
+      {
+        "name": "shift_production",
+        "columns": [
+          {
+            "name": "date",
+            "dataType": "dateTime",
+            "sourceColumn": "date",
+            "summarizeBy": "none",
+            "formatString": "dd/mm/yyyy"
+          },
+          {
+            "name": "week",
+            "dataType": "int64",
+            "sourceColumn": "week",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "line",
+            "dataType": "string",
+            "sourceColumn": "line",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "shift",
+            "dataType": "string",
+            "sourceColumn": "shift",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "planned_min",
+            "dataType": "int64",
+            "sourceColumn": "planned_min",
+            "summarizeBy": "sum"
+          },
+          {
+            "name": "downtime_min",
+            "dataType": "int64",
+            "sourceColumn": "downtime_min",
+            "summarizeBy": "sum"
+          },
+          {
+            "name": "run_min",
+            "dataType": "int64",
+            "sourceColumn": "run_min",
+            "summarizeBy": "sum"
+          },
+          {
+            "name": "ideal_rate_per_min",
+            "dataType": "int64",
+            "sourceColumn": "ideal_rate_per_min",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "total_units",
+            "dataType": "int64",
+            "sourceColumn": "total_units",
+            "summarizeBy": "sum"
+          },
+          {
+            "name": "waste_units",
+            "dataType": "int64",
+            "sourceColumn": "waste_units",
+            "summarizeBy": "sum"
+          },
+          {
+            "name": "good_units",
+            "dataType": "int64",
+            "sourceColumn": "good_units",
+            "summarizeBy": "sum"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "shift_production",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(DataFolder & \"shift_production.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    Typed = Table.TransformColumnTypes(Promoted, {{\"date\", type date}, {\"week\", Int64.Type}, {\"line\", type text}, {\"shift\", type text}, {\"planned_min\", Int64.Type}, {\"downtime_min\", Int64.Type}, {\"run_min\", Int64.Type}, {\"ideal_rate_per_min\", Int64.Type}, {\"total_units\", Int64.Type}, {\"waste_units\", Int64.Type}, {\"good_units\", Int64.Type}}, \"en-GB\")",
+                "in",
+                "    Typed"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "Planned Min",
+            "expression": "SUM ( shift_production[planned_min] )",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Run Min",
+            "expression": "SUM ( shift_production[run_min] )",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Downtime Hrs",
+            "expression": "SUM ( downtime_events[minutes] ) / 60",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Total Units",
+            "expression": "SUM ( shift_production[total_units] )",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Waste Units",
+            "expression": "SUM ( waste_events[units] )",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Good Units",
+            "expression": "[Total Units] - [Waste Units]",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Ideal Units",
+            "expression": "SUMX ( shift_production, shift_production[run_min] * shift_production[ideal_rate_per_min] )",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Availability",
+            "expression": "DIVIDE ( [Run Min], [Planned Min] )",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "Performance",
+            "expression": "DIVIDE ( [Total Units], [Ideal Units] )",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "Quality",
+            "expression": "DIVIDE ( [Good Units], [Total Units] )",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "OEE",
+            "expression": "[Availability] * [Performance] * [Quality]",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "Waste %",
+            "expression": "DIVIDE ( [Waste Units], [Total Units] )",
+            "formatString": "0.00%"
+          },
+          {
+            "name": "Waste Value \u00a3",
+            "expression": "[Waste Units] * 0.20",
+            "formatString": "\u00a3#,0"
+          },
+          {
+            "name": "Downtime Share",
+            "expression": "DIVIDE ( [Downtime Hrs], CALCULATE ( [Downtime Hrs], ALL ( downtime_events[reason] ) ) )",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "Cumulative Share",
+            "expression": "VAR cur = [Downtime Hrs]\nRETURN DIVIDE ( CALCULATE ( [Downtime Hrs], FILTER ( ALL ( downtime_events[reason] ), [Downtime Hrs] >= cur ) ), CALCULATE ( [Downtime Hrs], ALL ( downtime_events[reason] ) ) )",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "OEE Prev Week",
+            "expression": "CALCULATE ( [OEE], FILTER ( ALL ( 'Date' ), 'Date'[Week] = MAX ( 'Date'[Week] ) - 1 ) )",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "OEE vs Prev",
+            "expression": "[OEE] - [OEE Prev Week]",
+            "formatString": "+0.0%;-0.0%"
+          }
+        ]
+      },
+      {
+        "name": "downtime_events",
+        "columns": [
+          {
+            "name": "event_id",
+            "dataType": "int64",
+            "sourceColumn": "event_id",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "date",
+            "dataType": "dateTime",
+            "sourceColumn": "date",
+            "summarizeBy": "none",
+            "formatString": "dd/mm/yyyy"
+          },
+          {
+            "name": "week",
+            "dataType": "int64",
+            "sourceColumn": "week",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "line",
+            "dataType": "string",
+            "sourceColumn": "line",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "shift",
+            "dataType": "string",
+            "sourceColumn": "shift",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "reason",
+            "dataType": "string",
+            "sourceColumn": "reason",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "category",
+            "dataType": "string",
+            "sourceColumn": "category",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "minutes",
+            "dataType": "int64",
+            "sourceColumn": "minutes",
+            "summarizeBy": "sum"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "downtime_events",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(DataFolder & \"downtime_events.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    Typed = Table.TransformColumnTypes(Promoted, {{\"event_id\", Int64.Type}, {\"date\", type date}, {\"week\", Int64.Type}, {\"line\", type text}, {\"shift\", type text}, {\"reason\", type text}, {\"category\", type text}, {\"minutes\", Int64.Type}}, \"en-GB\")",
+                "in",
+                "    Typed"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "waste_events",
+        "columns": [
+          {
+            "name": "waste_id",
+            "dataType": "int64",
+            "sourceColumn": "waste_id",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "date",
+            "dataType": "dateTime",
+            "sourceColumn": "date",
+            "summarizeBy": "none",
+            "formatString": "dd/mm/yyyy"
+          },
+          {
+            "name": "week",
+            "dataType": "int64",
+            "sourceColumn": "week",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "line",
+            "dataType": "string",
+            "sourceColumn": "line",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "shift",
+            "dataType": "string",
+            "sourceColumn": "shift",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "reason",
+            "dataType": "string",
+            "sourceColumn": "reason",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "units",
+            "dataType": "int64",
+            "sourceColumn": "units",
+            "summarizeBy": "sum"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "waste_events",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(DataFolder & \"waste_events.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    Typed = Table.TransformColumnTypes(Promoted, {{\"waste_id\", Int64.Type}, {\"date\", type date}, {\"week\", Int64.Type}, {\"line\", type text}, {\"shift\", type text}, {\"reason\", type text}, {\"units\", Int64.Type}}, \"en-GB\")",
+                "in",
+                "    Typed"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Date",
+        "columns": [
+          {
+            "name": "Date",
+            "dataType": "dateTime",
+            "sourceColumn": "Date",
+            "formatString": "dd/mm/yyyy",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Week",
+            "dataType": "int64",
+            "sourceColumn": "Week",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Month",
+            "dataType": "string",
+            "sourceColumn": "Month",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Date",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Dates = List.Dates(#date(2026, 6, 1), 183, #duration(1, 0, 0, 0)),",
+                "    T = Table.FromList(Dates, Splitter.SplitByNothing(), {\"Date\"}),",
+                "    Typed = Table.TransformColumnTypes(T, {{\"Date\", type date}}),",
+                "    AddWeek = Table.AddColumn(Typed, \"Week\", each Number.RoundDown(Duration.Days([Date] - #date(2026, 6, 1)) / 7) + 1, Int64.Type),",
+                "    AddMonth = Table.AddColumn(AddWeek, \"Month\", each Date.ToText([Date], \"MMM yyyy\"), type text)",
+                "in",
+                "    AddMonth"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "DimLine",
+        "columns": [
+          {
+            "name": "line",
+            "dataType": "string",
+            "sourceColumn": "line",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "DimLine",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(DataFolder & \"shift_production.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    Kept = Table.Distinct(Table.SelectColumns(Promoted, {\"line\"})),",
+                "    Typed = Table.TransformColumnTypes(Kept, {{\"line\", type text}})",
+                "in",
+                "    Typed"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "DimShift",
+        "columns": [
+          {
+            "name": "shift",
+            "dataType": "string",
+            "sourceColumn": "shift",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "DimShift",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(DataFolder & \"shift_production.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    Kept = Table.Distinct(Table.SelectColumns(Promoted, {\"shift\"})),",
+                "    Typed = Table.TransformColumnTypes(Kept, {{\"shift\", type text}})",
+                "in",
+                "    Typed"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "87140135-2c1c-4f84-823a-6155fcb13b8a",
+        "fromTable": "shift_production",
+        "fromColumn": "date",
+        "toTable": "Date",
+        "toColumn": "Date"
+      },
+      {
+        "name": "5caf6ae9-fc43-42c6-8ff2-9361066a84a7",
+        "fromTable": "shift_production",
+        "fromColumn": "line",
+        "toTable": "DimLine",
+        "toColumn": "line"
+      },
+      {
+        "name": "23dcc3ce-10f2-4f3a-b91e-894036d6f597",
+        "fromTable": "shift_production",
+        "fromColumn": "shift",
+        "toTable": "DimShift",
+        "toColumn": "shift"
+      },
+      {
+        "name": "97d8e1bf-96d0-4036-b95d-002fb553ba0b",
+        "fromTable": "downtime_events",
+        "fromColumn": "date",
+        "toTable": "Date",
+        "toColumn": "Date"
+      },
+      {
+        "name": "0d2d2c4b-5c54-4a30-bbf7-8c501855b71d",
+        "fromTable": "downtime_events",
+        "fromColumn": "line",
+        "toTable": "DimLine",
+        "toColumn": "line"
+      },
+      {
+        "name": "de6b42ac-68b1-40d6-b84b-db74fec0120a",
+        "fromTable": "downtime_events",
+        "fromColumn": "shift",
+        "toTable": "DimShift",
+        "toColumn": "shift"
+      },
+      {
+        "name": "d8f99eee-6a69-4132-b8a1-12e2da7ef62b",
+        "fromTable": "waste_events",
+        "fromColumn": "date",
+        "toTable": "Date",
+        "toColumn": "Date"
+      },
+      {
+        "name": "3f6db216-9090-4aaa-a5d5-47558246376e",
+        "fromTable": "waste_events",
+        "fromColumn": "line",
+        "toTable": "DimLine",
+        "toColumn": "line"
+      },
+      {
+        "name": "3b4ed8e9-fbd5-4338-9702-c1ca66d8982a",
+        "fromTable": "waste_events",
+        "fromColumn": "shift",
+        "toTable": "DimShift",
+        "toColumn": "shift"
+      }
+    ],
+    "expressions": [
+      {
+        "name": "DataFolder",
+        "kind": "m",
+        "expression": "\"C:\\factory-waste-downtime-analysis\\data\\\" meta [IsParameterQuery=true, Type=\"Text\", IsParameterQueryRequired=true]"
+      }
+    ],
+    "annotations": [
+      {
+        "name": "PBI_QueryOrder",
+        "value": "[\"DataFolder\", \"shift_production\", \"downtime_events\", \"waste_events\", \"Date\", \"DimLine\", \"DimShift\"]"
+      }
+    ]
+  }
+}
